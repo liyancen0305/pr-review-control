@@ -1,0 +1,22 @@
+name: Protected runner bootstrap
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: docker build --network none --tag pr-review-control:smoke .
+      - run: bash fixtures/smoke.sh
+      - uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: protected-runner-smoke
+          path: evidence/
+          if-no-files-found: error
