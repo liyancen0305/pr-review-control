@@ -30,6 +30,14 @@ jobs:
           python3 -m venv /tmp/receipt-venv
           /tmp/receipt-venv/bin/pip install --require-hashes --only-binary=:all: -r receipt/requirements.txt
           PATH="/tmp/receipt-venv/bin:$PATH" python3 -m unittest receipt.test_verify_format
+      - name: Exercise GitHub PR and Docker binding without signing
+        env:
+          PR_NUMBER: '1'
+          EXPECTED_HEAD: '0032771353fa3a7a3191c4908a429a2c79a09f33'
+        run: |
+          docker build --tag pr-review-receipt:local receipt
+          export IMAGE_ID="$(docker image inspect --format '{{.Id}}' pr-review-receipt:local)"
+          python3 -I receipt/verify_format.py
   candidate-receipt:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
