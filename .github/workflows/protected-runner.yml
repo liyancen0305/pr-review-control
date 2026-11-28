@@ -9,12 +9,18 @@ jobs:
   smoke:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'pr-review-controller' || 'runner-smoke' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - run: docker build --network none --tag pr-review-control:smoke .
       - run: bash fixtures/smoke.sh
+      - name: Sign fixed smoke evidence
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RUNNER_RECEIPT_KEY: ${{ secrets.RUNNER_RECEIPT_KEY }}
+        run: python3 -I fixtures/sign_smoke.py
       - uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
         with:
           name: protected-runner-smoke

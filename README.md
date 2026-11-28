@@ -4,5 +4,7 @@ This repository hosts the control workflow for the PR review agent. The bootstra
 workflow builds from a digest-pinned Python image and exercises a fixed fixture
 under the container profile. The uploaded logs are smoke evidence. They carry
 no write authority. The workflow currently accepts no reviewed-repository
-inputs and has no receipt-signing job. Keep the future signing key in the
-protected pr-review-controller environment.
+inputs. A manual run signs fixed smoke evidence in the controller, using
+RUNNER_RECEIPT_KEY from the protected pr-review-controller environment.
+Configure that environment to allow deployments only from the protected main
+branch. The push-triggered smoke job uses the separate runner-smoke environment.
