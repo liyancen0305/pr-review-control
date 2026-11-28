@@ -63,6 +63,42 @@ def signature(value):
     return ast.dump(ast.parse(value.decode("utf-8"), type_comments=True))
 
 
+FIXTURE_PATH = "examples/p05_receipt/subject.py"
+FIXTURE_SOURCE = b"def square(value):\n    return value * value\n"
+FIXTURE_CASES = (("negative", -4, 16), ("zero", 0, 0), ("positive", 5, 25))
+FIXTURE_DRIVER = """
+import json
+import sys
+
+namespace = {}
+exec(compile(sys.stdin.buffer.read(), "subject.py", "exec"), namespace)
+cases = json.loads(sys.argv[1])
+print(json.dumps({name: namespace["square"](value) for name, value, _ in cases}))
+"""
+
+
+def fixture_tests(image, value):
+    cases = json.dumps(FIXTURE_CASES, separators=(",", ":"))
+    outcome = subprocess.run(
+        [
+            "docker", "run", "--rm", "--interactive", "--pull=never", "--network=none",
+            "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+            "--memory=128m", "--pids-limit=32", "--cpus=1", "--entrypoint=python",
+            image, "-I", "-B", "-c", FIXTURE_DRIVER, cases,
+        ],
+        input=value, capture_output=True, check=True, timeout=15,
+    )
+    observed = json.loads(outcome.stdout)
+    expected = {name: result for name, _, result in FIXTURE_CASES}
+    if json.dumps(observed, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError("fixture output does not match the trusted application assertions")
+    return {
+        "exit": outcome.returncode,
+        "source_sha256": sha256(value),
+        "observed": observed,
+    }
+
+
 def observe(number, expected_head, image):
     pr = pr_metadata(number)
     base, head = (pr[name]["sha"] for name in ("base", "head"))
@@ -119,6 +155,20 @@ def observe(number, expected_head, image):
         ):
             raise ValueError("PR version changed during verification")
         tree = git(repo, "write-tree", env=index_env).decode().strip()
+        app = None
+        if candidate == {FIXTURE_PATH: FIXTURE_SOURCE.decode()}:
+            subject = git(repo, "show", f"{head}:{FIXTURE_PATH}")
+            if signature(subject) != signature(FIXTURE_SOURCE):
+                raise ValueError("fixture head falls outside the trusted application-test profile")
+            app = {
+                "profile": "p05-square-fixture-v1",
+                "test_sha256": sha256(FIXTURE_DRIVER.encode()),
+                "cases": FIXTURE_CASES,
+                "head_tree": git(repo, "rev-parse", f"{head}^{{tree}}").decode().strip(),
+                "candidate_tree": tree,
+                "head": fixture_tests(image, subject),
+                "candidate": fixture_tests(image, candidate[FIXTURE_PATH].encode()),
+            }
     payload = json.dumps(candidate, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     return {
         "observation_source": "protected_runner_format_candidate",
@@ -135,6 +185,7 @@ def observe(number, expected_head, image):
         "checks": ["isolated_ruff_0_9_10", "same_python_ast", "exact_candidate_tree"],
         "control_commit": os.environ["GITHUB_SHA"],
         "run_id": os.environ["GITHUB_RUN_ID"],
+        **({"application_tests": app} if app else {}),
     }
 
 
