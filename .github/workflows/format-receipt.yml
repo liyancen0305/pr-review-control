@@ -38,6 +38,7 @@ jobs:
           docker build --tag pr-review-receipt:local receipt
           export IMAGE_ID="$(docker image inspect --format '{{.Id}}' pr-review-receipt:local)"
           python3 -I receipt/verify_format.py
+          python3 -c 'import json; r = json.load(open("receipt-output/record.json")); assert r["application_tests"]["head"]["exit"] == r["application_tests"]["candidate"]["exit"] == 0'
   candidate-receipt:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
