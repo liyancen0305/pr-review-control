@@ -7,7 +7,7 @@ from pathlib import Path
 
 assert os.getuid() == 65532
 assert "RUNNER_RECEIPT_KEY" not in os.environ
-assert "GITHUB_APP_PRIVATE_KEY" not in os.environ
+assert "APP_PRIVATE_KEY" not in os.environ
 assert not Path("/var/run/docker.sock").exists()
 
 try:
