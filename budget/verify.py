@@ -44,7 +44,7 @@ def inspect_budget(path):
 
 
 def observe(subject, scratch, mode, harness=ROOT / "check.py"):
-    scratch.mkdir(mode=0o777)
+    scratch.mkdir(mode=0o777, exist_ok=True)
     scratch.chmod(0o777)
     name = "budget-" + uuid.uuid4().hex
     try:
