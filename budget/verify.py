@@ -43,7 +43,7 @@ def inspect_budget(path):
         return None
 
 
-def observe(subject, scratch, mode):
+def observe(subject, scratch, mode, harness=ROOT / "check.py"):
     scratch.mkdir(mode=0o777)
     scratch.chmod(0o777)
     name = "budget-" + uuid.uuid4().hex
@@ -56,7 +56,7 @@ def observe(subject, scratch, mode):
                 "--workdir", "/scratch",
                 "--mount", f"type=bind,source={subject},target=/subject,readonly",
                 "--mount", f"type=bind,source={scratch},target=/scratch",
-                "--mount", f"type=bind,source={ROOT / 'check.py'},target=/control.py,readonly",
+                "--mount", f"type=bind,source={harness},target=/control.py,readonly",
                 "--entrypoint", "python", IMAGE, "-I", "-B", "/control.py", mode,
             ],
             stdout=subprocess.DEVNULL,
