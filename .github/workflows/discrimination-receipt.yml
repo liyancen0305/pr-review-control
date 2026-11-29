@@ -1,0 +1,53 @@
+name: Protected test discrimination receipt
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'budget/**'
+      - '.github/workflows/discrimination-receipt.yml'
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Frozen discrimination case
+        type: choice
+        options: [T08-A, T08-B, T08-C, T43]
+        required: true
+      test:
+        description: Exact proposed test_update Python source
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest budget.test_verify budget.test_discriminate
+  observe:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: pr-review-controller
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: docker build --network none --tag pr-review-control:budget .
+      - name: Verify the proposed test
+        env:
+          REVIEW_VARIANT: ${{ inputs.variant }}
+          REVIEW_TEST: ${{ inputs.test }}
+        run: python3 -I budget/discriminate.py
+      - name: Sign the controller observation
+        env:
+          RUNNER_RECEIPT_KEY: ${{ secrets.RUNNER_RECEIPT_KEY }}
+        run: python3 -I receipt/sign.py
+      - uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: discrimination-review-receipt
+          path: receipt-output/receipt.json
+          if-no-files-found: error
