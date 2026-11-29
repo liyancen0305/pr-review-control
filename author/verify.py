@@ -42,6 +42,10 @@ def bind_pr(pr, expected_head):
     return pr["base"]["sha"]
 
 
+def requirement_digest(pr):
+    return digest(json.dumps([pr["title"], pr["body"] or ""], separators=(",", ":")).encode())
+
+
 def verify_trees(base, head):
     with tempfile.TemporaryDirectory(prefix="protected-author-review-") as directory:
         root = Path(directory)
@@ -84,7 +88,9 @@ def main():
         for sha in (base_sha, expected_head)
     )
     observations, verified = verify_trees(base, head)
-    bind_pr(json.loads(fetch(url)), expected_head)
+    latest = json.loads(fetch(url))
+    if bind_pr(latest, expected_head) != base_sha or requirement_digest(latest) != requirement_digest(pr):
+        raise ValueError("fixture requirements or base changed during verification")
     record = {
         "control_commit": os.environ["GITHUB_SHA"],
         "run_id": os.environ["GITHUB_RUN_ID"],
@@ -95,6 +101,7 @@ def main():
         "path": FILE,
         "base_digest": digest(base),
         "head_digest": digest(head),
+        "requirements_digest": requirement_digest(pr),
         "test_digest": digest(HARNESS.read_bytes()),
         "observations": observations,
         "verified": verified,
