@@ -1,0 +1,50 @@
+name: Protected author evidence receipt
+on:
+  pull_request:
+    branches: [main]
+    paths: ['author/**', '.github/workflows/author-receipt.yml']
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Controlled author fixture pull request
+        required: true
+        type: number
+      expected_head:
+        description: Exact fixture head commit
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  binding-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest author.test_verify
+  observe:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: pr-review-controller
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: docker build --network none --tag pr-review-control:budget .
+      - name: Verify the exact author fixture
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+          EXPECTED_HEAD: ${{ inputs.expected_head }}
+        run: python3 -I author/verify.py
+      - name: Sign the controller observation
+        env:
+          RUNNER_RECEIPT_KEY: ${{ secrets.RUNNER_RECEIPT_KEY }}
+        run: python3 -I receipt/sign.py
+      - uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: author-review-receipt
+          path: receipt-output/receipt.json
+          if-no-files-found: error
